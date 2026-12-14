@@ -1,0 +1,23 @@
+name: Menu Service DooD CI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  docker-build:
+    runs-on: [self-hosted, linux, quickbite-dood]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Docker info (talks to the host daemon through the socket)
+        run: |
+          ls -l /var/run/docker.sock
+          docker info --format 'Server {{.ServerVersion}} | host name {{.Name}} | containers {{.Containers}} | images {{.Images}}'
+
+      - name: Docker build
+        working-directory: ex01/menu-service
+        run: |
+          docker build -t quickbite/menu-service:${GITHUB_SHA::7} .
+          docker images quickbite/menu-service

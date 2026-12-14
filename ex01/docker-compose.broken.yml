@@ -1,0 +1,14 @@
+# Original runner setup that fails: no Docker socket is shared with the container,
+# so the docker CLI inside the job finds nothing at /var/run/docker.sock.
+services:
+  github-runner:
+    image: myoung34/github-runner:2.338.2-ubuntu-noble
+    container_name: quickbite-runner
+    restart: unless-stopped
+    environment:
+      RUNNER_SCOPE: repo
+      REPO_URL: https://github.com/nvkhai238/DevOps_Rikkei_Session08_Ex01
+      RUNNER_TOKEN: ${RUNNER_TOKEN:?set RUNNER_TOKEN in .env}
+      RUNNER_NAME: quickbite-dood-01
+      LABELS: quickbite-dood
+      DISABLE_AUTO_UPDATE: "true"

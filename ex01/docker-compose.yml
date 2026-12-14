@@ -1,0 +1,19 @@
+# Fixed runner setup: Docker-outside-of-Docker (DooD).
+# The host daemon's Unix socket is bind-mounted at the same path, so every docker
+# command in a job is executed by the host's dockerd.
+services:
+  github-runner:
+    image: myoung34/github-runner:2.338.2-ubuntu-noble
+    container_name: quickbite-runner
+    restart: unless-stopped
+    environment:
+      RUNNER_SCOPE: repo
+      REPO_URL: https://github.com/nvkhai238/DevOps_Rikkei_Session08_Ex01
+      # Short-lived registration token, kept in .env (not committed)
+      RUNNER_TOKEN: ${RUNNER_TOKEN:?set RUNNER_TOKEN in .env}
+      RUNNER_NAME: quickbite-dood-01
+      LABELS: quickbite-dood
+      DISABLE_AUTO_UPDATE: "true"
+    volumes:
+      # host path : container path - the path the docker CLI looks at by default
+      - /var/run/docker.sock:/var/run/docker.sock
