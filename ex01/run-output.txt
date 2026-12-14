@@ -1,0 +1,88 @@
+== Lab Ubuntu 24.04 (rikkei-lab-s08), 2026-12-15
+root@rikkei-lab:/quickbite-project# ls -a
+.
+..
+.env
+.env.example
+docker-compose.broken.yml
+docker-compose.yml
+menu-service
+root@rikkei-lab:/quickbite-project# docker compose -f docker-compose.broken.yml up -d --quiet-pull
+time="2026-12-14T18:18:29Z" level=warning msg="project has been loaded without an explicit name from a symlink. Using name \"quickbite-project\""
+ Container quickbite-runner  Recreate
+ Container quickbite-runner  Recreated
+ Container quickbite-runner  Starting
+ Container quickbite-runner  Started
+root@rikkei-lab:/quickbite-project# sleep 40; docker compose -f docker-compose.broken.yml logs --no-log-prefix github-runner | grep -E "Connected|successfully added|Listening|Running job|completed with result"
+time="2026-12-14T18:19:10Z" level=warning msg="project has been loaded without an explicit name from a symlink. Using name \"quickbite-project\""
+√ Connected to GitHub
+√ Runner successfully added
+√ Connected to GitHub
+2026-12-14 18:18:38Z: Listening for Jobs
+2026-12-14 18:18:42Z: Running job: docker-build
+2026-12-14 18:18:54Z: Job docker-build completed with result: Failed
+root@rikkei-lab:/quickbite-project# docker exec quickbite-runner ls -l /var/run/docker.sock; docker exec quickbite-runner docker info 2>&1 | tail -3
+ls: cannot access '/var/run/docker.sock': No such file or directory
+
+Server:
+failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory
+root@rikkei-lab:/quickbite-project# diff docker-compose.broken.yml docker-compose.yml
+1,2c1,3
+< # Original runner setup that fails: no Docker socket is shared with the container,
+< # so the docker CLI inside the job finds nothing at /var/run/docker.sock.
+---
+> # Fixed runner setup: Docker-outside-of-Docker (DooD).
+> # The host daemon's Unix socket is bind-mounted at the same path, so every docker
+> # command in a job is executed by the host's dockerd.
+10a12
+>       # Short-lived registration token, kept in .env (not committed)
+14a17,19
+>     volumes:
+>       # host path : container path - the path the docker CLI looks at by default
+>       - /var/run/docker.sock:/var/run/docker.sock
+root@rikkei-lab:/quickbite-project# docker compose -f docker-compose.broken.yml down; docker compose up -d --quiet-pull
+time="2026-12-14T18:19:23Z" level=warning msg="project has been loaded without an explicit name from a symlink. Using name \"quickbite-project\""
+ Container quickbite-runner  Stopping
+ Container quickbite-runner  Stopped
+ Container quickbite-runner  Removing
+ Container quickbite-runner  Removed
+ Network quickbite-project_default  Removing
+ Network quickbite-project_default  Removed
+time="2026-12-14T18:19:27Z" level=warning msg="project has been loaded without an explicit name from a symlink. Using name \"quickbite-project\""
+ Network quickbite-project_default  Creating
+ Network quickbite-project_default  Created
+ Container quickbite-runner  Creating
+ Container quickbite-runner  Created
+ Container quickbite-runner  Starting
+ Container quickbite-runner  Started
+root@rikkei-lab:/quickbite-project# sleep 30; docker exec quickbite-runner ls -l /var/run/docker.sock; docker exec quickbite-runner docker info --format "Server {{.ServerVersion}} | host {{.Name}}"
+srw-rw----. 1 root 103 0 Dec 14 18:15 /var/run/docker.sock
+Server 29.1.3 | host rikkei-lab
+
+== GitHub Actions run 49358511640
+kaisento@host:~$ gh run view 49358511640 -R nvkhai238/DevOps_Rikkei_Session08_Ex01 --json attempt,conclusion,status --jq .
+{"attempt":2,"conclusion":"success","status":"completed"}
+
+== Attempt 1 (runner without docker.sock)
+kaisento@host:~$ gh run view 49358511640 -R nvkhai238/DevOps_Rikkei_Session08_Ex01 --attempt 1 --log | grep ...
+Set up job                   | Runner name: 'quickbite-dood-01'
+Docker info (talks to the ho | ##[group]Run ls -l /var/run/docker.sock
+Docker info (talks to the ho | ls -l /var/run/docker.sock
+Docker info (talks to the ho | ls: cannot access '/var/run/docker.sock': No such file or directory
+Docker info (talks to the ho | ##[error]Process completed with exit code 2.
+
+== Attempt 2 (runner with /var/run/docker.sock mounted)
+kaisento@host:~$ gh run view 49358511640 -R nvkhai238/DevOps_Rikkei_Session08_Ex01 --attempt 2 --log | grep ...
+Set up job                   | Runner name: 'quickbite-dood-01'
+Docker info (talks to the ho | ##[group]Run ls -l /var/run/docker.sock
+Docker info (talks to the ho | ls -l /var/run/docker.sock
+Docker info (talks to the ho | docker info --format 'Server {{.ServerVersion}} | host name {{.Name}} | containers {{.Containers}} | images {{.Images}}'
+Docker info (talks to the ho | srw-rw----. 1 root 103 0 Dec 14 18:15 /var/run/docker.sock
+Docker info (talks to the ho | Server 29.1.3 | host name rikkei-lab | containers 2 | images 26
+Docker build                 | ##[group]Run docker build -t quickbite/menu-service:${GITHUB_SHA::7} .
+Docker build                 | docker build -t quickbite/menu-service:${GITHUB_SHA::7} .
+Docker build                 | #13 naming to docker.io/quickbite/menu-service:db5fc13
+Docker build                 | #13 naming to docker.io/quickbite/menu-service:db5fc13 0.0s done
+Docker build                 | #13 unpacking to docker.io/quickbite/menu-service:db5fc13 0.1s done
+Docker build                 | IMAGE                            ID             DISK USAGE   CONTENT SIZE   EXTRA
+Docker build                 | quickbite/menu-service:db5fc13   3ad3c59894f6        306MB         88.9MB        
